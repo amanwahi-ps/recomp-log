@@ -1,0 +1,200 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Recomp Log · Offline Edition</title>
+<meta name="theme-color" content="#2a78d6"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Recomp Log"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><meta name="claude:search" content="An offline-first personal phone gym and food tracker for body recomposition. Log sets, reps, cardio, Indian meals, weight and waist, then view weekly and monthly progress charts. A simple workout diary and calorie counter.">
+<meta name="claude:viewport-fit-sides" content="cover">
+
+<style>
+/* Layout: one phone column, date bar on top, four tabs at the bottom */
+:root{--bg:#f3f5f6;--card:#fcfcfb;--fg:#15191c;--muted:#5c666d;--line:#dde2e5;--accent:#2a78d6;--on:#fff;--warn:#a84b00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101213;--card:#1a1a19;--fg:#eef1f2;--muted:#9aa4aa;--line:#31363a;--accent:#3987e5;--on:#fff;--warn:#f0a15c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101213;--card:#1a1a19;--fg:#eef1f2;--muted:#9aa4aa;--line:#31363a;--accent:#3987e5;--on:#fff;--warn:#f0a15c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h2{font:700 22px system-ui,sans-serif;margin:0 0 8px;letter-spacing:.02em}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
+button,input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;box-sizing:border-box;min-width:0}
+input,select,textarea{width:100%;font-size:16px}
+button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600;width:100%;margin-top:10px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.fix{flex:0 0 44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{min-height:36px;padding:4px 12px;border-radius:18px}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+label{display:block;color:var(--muted);font-size:12px;margin:8px 0 3px}
+.muted{color:var(--muted);font-size:13px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0}
+.item>span{min-width:0;flex:1}
+.x{border:0;background:transparent;color:var(--muted);width:40px;flex:none}
+.big{font:700 38px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:4px 0 8px}.bar i{display:block;height:6px;background:var(--accent);border-radius:3px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;border:0;font-weight:600;color:var(--muted)}nav button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--muted);font:11px system-ui,sans-serif}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}td{border-top:1px solid var(--line);padding:4px 0}td+td{text-align:right}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:6px}
+</style>
+<main>
+<div class="row"><button class="fix" id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date"><button class="fix" id="next" aria-label="Next day">›</button></div>
+<div class="muted" id="status" role="status" style="margin-top:6px">Loading your log…</div>
+<div id="view"></div>
+</main>
+<nav id="nav"></nav>
+<script>
+const PARTS={"Chest":["Barbell bench press","Dumbbell bench press","Incline barbell bench press","Incline dumbbell press","Decline bench press","Chest press machine","Incline chest press machine","Pec deck fly","Cable chest fly","Low-to-high cable fly","High-to-low cable fly","Dumbbell fly","Push-up","Incline push-up","Decline push-up","Weighted push-up","Chest dip","Smith machine bench press","Single-arm cable press","Floor press"],"Back":["Pull-up","Assisted pull-up","Chin-up","Lat pulldown","Close-grip lat pulldown","Single-arm lat pulldown","Seated cable row","Chest-supported row","Bent-over barbell row","One-arm dumbbell row","T-bar row","Machine row","Smith machine row","Pendlay row","Inverted row","Straight-arm pulldown","Cable pullover","Dumbbell pullover","Deadlift","Rack pull","Back extension","Reverse hyperextension"],"Shoulders":["Standing barbell overhead press","Seated barbell overhead press","Seated dumbbell shoulder press","Arnold press","Machine shoulder press","Smith machine shoulder press","Dumbbell lateral raise","Cable lateral raise","Machine lateral raise","Lean-away lateral raise","Dumbbell front raise","Cable front raise","Rear delt fly","Reverse pec deck","Face pull","Bent-over rear delt raise","Cable rear delt fly","Barbell shrug","Dumbbell shrug","Upright row","Landmine press"],"Biceps":["Barbell curl","EZ-bar curl","Dumbbell curl","Alternating dumbbell curl","Incline dumbbell curl","Hammer curl","Cross-body hammer curl","Rope hammer curl","Preacher curl","Machine preacher curl","Cable curl","Bayesian cable curl","Concentration curl","Reverse curl","Spider curl","Zottman curl","Chin-up"],"Triceps":["Cable rope pushdown","Straight-bar pushdown","V-bar pushdown","Single-arm pushdown","Overhead cable extension","Overhead dumbbell extension","EZ-bar skull crusher","Dumbbell skull crusher","Close-grip bench press","Assisted dip","Parallel bar dip","Bench dip","Triceps kickback","Machine triceps extension","JM press","Diamond push-up"],"Quads":["Back squat","Front squat","Goblet squat","Smith machine squat","Hack squat","Pendulum squat","Leg press","Single-leg press","Leg extension","Single-leg extension","Bulgarian split squat","Walking lunge","Reverse lunge","Forward lunge","Step-up","Sissy squat","Wall sit","Belt squat"],"Hamstrings & Glutes":["Romanian deadlift","Dumbbell Romanian deadlift","Stiff-leg deadlift","Seated leg curl","Lying leg curl","Standing leg curl","Nordic curl","Glute-ham raise","Barbell hip thrust","Machine hip thrust","Glute bridge","Cable pull-through","Cable kickback","Hip abduction machine","Hip adduction machine","Sumo deadlift","Kettlebell swing","Good morning","Reverse hyperextension"],"Calves":["Standing calf raise","Seated calf raise","Leg press calf raise","Single-leg calf raise","Donkey calf raise","Smith machine calf raise","Tibialis raise"],"Core":["Plank (reps = seconds)","Side plank (reps = seconds)","Hanging knee raise","Hanging leg raise","Lying leg raise","Reverse crunch","Crunch","Cable crunch","Ab wheel rollout","Dead bug","Bird dog","Russian twist","Bicycle crunch","Mountain climber","Pallof press","Woodchop","Decline sit-up","Hollow hold (reps = seconds)","Farmer carry (reps = seconds)"],"Full body":["Barbell clean","Power clean","Clean and press","Thruster","Dumbbell thruster","Burpee","Turkish get-up","Farmer carry (reps = seconds)","Sled push (reps = seconds)","Sled pull (reps = seconds)","Battle ropes (reps = seconds)","Kettlebell snatch","Kettlebell clean and press","Box jump","Medicine ball slam"],"Bodyweight":["Push-up","Pull-up","Chin-up","Air squat","Bodyweight lunge","Bodyweight split squat","Pistol squat","Glute bridge","Hip thrust","Dip","Inverted row","Pike push-up","Handstand push-up","Calf raise","Step-up","Burpee","Mountain climber","Jump squat","Jumping jack","Bear crawl (reps = seconds)"]};
+/* Approximate values for listed portions. Adjust using labels and recipes. Format: name,kcal,protein,carbs,fat,category */
+const FOODS=[["Roti, medium (1, no oil)",100.0,3.0,20.0,1.0,"Indian staples"],["Phulka, small (1)",75.0,2.5,15.0,0.5,"Indian staples"],["Chapati with ghee (1)",145.0,3.0,21.0,5.0,"Indian staples"],["Plain paratha (1)",230.0,5.0,30.0,10.0,"Indian staples"],["Aloo paratha (1)",300.0,7.0,42.0,12.0,"Indian staples"],["Paneer paratha (1)",350.0,13.0,38.0,16.0,"Indian staples"],["Cooked white rice (1 katori, 150 g)",195.0,4.0,42.0,0.5,"Indian staples"],["Cooked brown rice (1 katori, 150 g)",170.0,4.0,36.0,1.5,"Indian staples"],["Jeera rice (1 katori)",225.0,4.0,37.0,7.0,"Indian staples"],["Vegetable pulao (1 katori)",250.0,6.0,40.0,8.0,"Indian staples"],["Vegetable biryani (1 plate)",420.0,10.0,65.0,14.0,"Indian staples"],["Chicken biryani (1 plate)",550.0,28.0,65.0,20.0,"Indian staples"],["Moong dal (1 katori)",145.0,9.0,22.0,3.0,"Indian staples"],["Toor dal (1 katori)",160.0,9.0,24.0,4.0,"Indian staples"],["Dal tadka (1 katori)",210.0,10.0,24.0,9.0,"Indian staples"],["Dal makhani (1 katori)",290.0,11.0,28.0,16.0,"Indian staples"],["Rajma (1 katori)",210.0,11.0,33.0,5.0,"Indian staples"],["Chole (1 katori)",250.0,12.0,32.0,8.0,"Indian staples"],["Kadhi (1 katori)",170.0,6.0,14.0,10.0,"Indian staples"],["Khichdi (1 katori)",230.0,9.0,36.0,6.0,"Indian staples"],["Plain dosa (1)",175.0,4.0,28.0,5.0,"Indian staples"],["Masala dosa (1)",370.0,7.0,52.0,14.0,"Indian staples"],["Idli (2 medium)",140.0,4.0,29.0,1.0,"Indian staples"],["Sambar (1 katori)",110.0,5.0,15.0,3.0,"Indian staples"],["Coconut chutney (2 tbsp)",95.0,1.0,4.0,9.0,"Indian staples"],["Poha (1 plate)",270.0,6.0,45.0,8.0,"Indian staples"],["Upma (1 plate)",280.0,7.0,43.0,9.0,"Indian staples"],["Dalia cooked (1 katori)",165.0,6.0,30.0,2.0,"Indian staples"],["Besan chilla (1 medium)",160.0,8.0,15.0,7.0,"Indian staples"],["Moong dal chilla (1 medium)",140.0,9.0,16.0,4.0,"Indian staples"],["Plain uttapam (1)",245.0,6.0,36.0,8.0,"Indian staples"],["Pav (1)",135.0,4.0,26.0,2.0,"Indian staples"],["Mixed vegetable sabzi (1 katori)",130.0,3.0,15.0,6.0,"Vegetables & sides"],["Aloo gobi (1 katori)",180.0,4.0,23.0,8.0,"Vegetables & sides"],["Bhindi sabzi (1 katori)",150.0,3.0,14.0,9.0,"Vegetables & sides"],["Palak paneer (1 katori)",290.0,16.0,11.0,20.0,"Vegetables & sides"],["Paneer bhurji (1 katori)",300.0,19.0,10.0,21.0,"Vegetables & sides"],["Shahi paneer (1 katori)",360.0,15.0,15.0,27.0,"Vegetables & sides"],["Matar paneer (1 katori)",300.0,16.0,17.0,19.0,"Vegetables & sides"],["Aloo matar (1 katori)",210.0,5.0,30.0,8.0,"Vegetables & sides"],["Baingan bharta (1 katori)",170.0,3.0,16.0,10.0,"Vegetables & sides"],["Lauki sabzi (1 katori)",95.0,2.0,10.0,5.0,"Vegetables & sides"],["Cucumber salad (1 bowl)",30.0,1.0,6.0,0.0,"Vegetables & sides"],["Mixed salad (1 bowl)",60.0,2.0,12.0,0.0,"Vegetables & sides"],["Vegetable soup (1 bowl)",85.0,3.0,13.0,2.0,"Vegetables & sides"],["Plain curd (100 g)",65.0,4.0,5.0,3.0,"Vegetables & sides"],["Greek yogurt plain (100 g)",90.0,10.0,4.0,4.0,"Vegetables & sides"],["Raita (1 katori)",110.0,5.0,10.0,5.0,"Vegetables & sides"],["Pickle (1 tsp)",20.0,0.0,2.0,1.0,"Vegetables & sides"],["Ghee (1 tsp, 5 g)",45.0,0.0,0.0,5.0,"Vegetables & sides"],["Oil (1 tsp, 5 ml)",45.0,0.0,0.0,5.0,"Vegetables & sides"],["Paneer full-fat (100 g)",290.0,18.0,4.0,23.0,"Protein & dairy"],["Paneer low-fat (100 g)",160.0,22.0,5.0,6.0,"Protein & dairy"],["Tofu firm (100 g)",100.0,11.0,3.0,6.0,"Protein & dairy"],["Soya chunks dry (30 g)",105.0,15.0,10.0,0.5,"Protein & dairy"],["Soya chunks cooked (100 g)",115.0,15.0,10.0,2.0,"Protein & dairy"],["Egg whole (1 large)",75.0,6.0,0.5,5.0,"Protein & dairy"],["Egg white (1 large)",17.0,3.6,0.2,0.0,"Protein & dairy"],["Boiled eggs (2)",150.0,12.0,1.0,10.0,"Protein & dairy"],["Omelette 2 eggs, little oil",190.0,13.0,2.0,14.0,"Protein & dairy"],["Egg bhurji, 2 eggs (1 plate)",230.0,14.0,6.0,16.0,"Protein & dairy"],["Chicken breast cooked (100 g)",165.0,31.0,0.0,3.6,"Protein & dairy"],["Chicken thigh cooked (100 g)",210.0,26.0,0.0,11.0,"Protein & dairy"],["Chicken curry (1 katori)",260.0,22.0,8.0,16.0,"Protein & dairy"],["Chicken tikka (100 g)",170.0,26.0,3.0,6.0,"Protein & dairy"],["Tandoori chicken (100 g)",180.0,27.0,3.0,7.0,"Protein & dairy"],["Chicken kebab (100 g)",210.0,22.0,8.0,10.0,"Protein & dairy"],["Fish grilled (100 g)",145.0,24.0,0.0,5.0,"Protein & dairy"],["Salmon cooked (100 g)",205.0,22.0,0.0,13.0,"Protein & dairy"],["Fish curry (1 katori)",245.0,22.0,8.0,14.0,"Protein & dairy"],["Prawns cooked (100 g)",100.0,24.0,0.0,1.0,"Protein & dairy"],["Mutton curry (1 katori)",320.0,23.0,7.0,22.0,"Protein & dairy"],["Milk toned (250 ml)",130.0,8.0,12.0,6.0,"Protein & dairy"],["Milk skimmed (250 ml)",90.0,9.0,13.0,0.5,"Protein & dairy"],["Milk full cream (250 ml)",165.0,8.0,12.0,10.0,"Protein & dairy"],["Whey protein (1 scoop, 30 g)",120.0,24.0,3.0,2.0,"Protein & dairy"],["Casein protein (1 scoop)",120.0,24.0,4.0,1.0,"Protein & dairy"],["Protein bar (1 bar)",210.0,20.0,22.0,7.0,"Protein & dairy"],["Lentils boiled (100 g)",115.0,9.0,20.0,0.4,"Protein & dairy"],["Chickpeas boiled (100 g)",165.0,9.0,27.0,3.0,"Protein & dairy"],["Edamame (100 g)",125.0,12.0,9.0,5.0,"Protein & dairy"],["Oats dry (40 g)",155.0,5.0,27.0,3.0,"Breakfast & grains"],["Oats dry (100 g)",390.0,13.0,68.0,7.0,"Breakfast & grains"],["Overnight oats (1 serving)",310.0,15.0,45.0,8.0,"Breakfast & grains"],["Muesli (50 g)",185.0,5.0,35.0,3.0,"Breakfast & grains"],["Cornflakes (30 g)",110.0,2.0,25.0,0.0,"Breakfast & grains"],["Bread whole wheat (1 slice)",75.0,3.0,13.0,1.0,"Breakfast & grains"],["Bread white (1 slice)",80.0,3.0,15.0,1.0,"Breakfast & grains"],["Peanut butter (1 tbsp, 16 g)",95.0,4.0,3.0,8.0,"Breakfast & grains"],["Jam (1 tbsp)",50.0,0.0,13.0,0.0,"Breakfast & grains"],["Honey (1 tsp)",22.0,0.0,6.0,0.0,"Breakfast & grains"],["Peanut butter sandwich (1)",290.0,11.0,32.0,14.0,"Breakfast & grains"],["Boiled potato (100 g)",85.0,2.0,20.0,0.0,"Breakfast & grains"],["Sweet potato cooked (100 g)",90.0,2.0,21.0,0.0,"Breakfast & grains"],["Quinoa cooked (100 g)",120.0,4.0,21.0,2.0,"Breakfast & grains"],["Pasta cooked plain (100 g)",160.0,6.0,31.0,1.0,"Breakfast & grains"],["Whole wheat flour (30 g)",105.0,4.0,22.0,1.0,"Breakfast & grains"],["Besan dry (30 g)",115.0,7.0,17.0,2.0,"Breakfast & grains"],["Banana medium (1)",105.0,1.0,27.0,0.0,"Fruit & snacks"],["Apple medium (1)",95.0,0.5,25.0,0.0,"Fruit & snacks"],["Orange (1)",65.0,1.0,16.0,0.0,"Fruit & snacks"],["Guava (1 medium)",70.0,3.0,15.0,1.0,"Fruit & snacks"],["Papaya (150 g)",65.0,1.0,16.0,0.0,"Fruit & snacks"],["Watermelon (200 g)",60.0,1.0,15.0,0.0,"Fruit & snacks"],["Mango chopped (150 g)",90.0,1.0,23.0,0.5,"Fruit & snacks"],["Grapes (100 g)",70.0,1.0,18.0,0.0,"Fruit & snacks"],["Pomegranate seeds (100 g)",85.0,2.0,19.0,1.0,"Fruit & snacks"],["Dates (2)",120.0,1.0,32.0,0.0,"Fruit & snacks"],["Almonds (10)",70.0,3.0,3.0,6.0,"Fruit & snacks"],["Walnuts (15 g)",100.0,2.0,2.0,10.0,"Fruit & snacks"],["Cashews (15 g)",85.0,3.0,5.0,7.0,"Fruit & snacks"],["Peanuts roasted (30 g)",175.0,8.0,6.0,14.0,"Fruit & snacks"],["Roasted chana (30 g)",115.0,6.0,18.0,2.0,"Fruit & snacks"],["Makhana roasted (30 g)",110.0,3.0,20.0,2.0,"Fruit & snacks"],["Popcorn air-popped (3 cups)",95.0,3.0,19.0,1.0,"Fruit & snacks"],["Samosa (1 medium)",260.0,5.0,30.0,14.0,"Fruit & snacks"],["Pakora (100 g)",285.0,6.0,27.0,16.0,"Fruit & snacks"],["Dhokla (100 g)",160.0,7.0,24.0,4.0,"Fruit & snacks"],["Bhel puri (1 plate)",280.0,6.0,45.0,9.0,"Fruit & snacks"],["Pani puri (6 pieces)",220.0,5.0,38.0,6.0,"Fruit & snacks"],["Sev puri (1 plate)",330.0,7.0,46.0,13.0,"Fruit & snacks"],["Namkeen (30 g)",165.0,4.0,15.0,10.0,"Fruit & snacks"],["Potato chips (30 g)",160.0,2.0,16.0,10.0,"Fruit & snacks"],["Dark chocolate (20 g)",120.0,2.0,9.0,9.0,"Fruit & snacks"],["Milk chocolate (20 g)",110.0,1.0,12.0,6.0,"Fruit & snacks"],["Ice cream (1 scoop)",160.0,3.0,20.0,8.0,"Fruit & snacks"],["Gulab jamun (1)",155.0,3.0,23.0,6.0,"Fruit & snacks"],["Rasgulla (1)",130.0,3.0,27.0,1.0,"Fruit & snacks"],["Ladoo (1 medium)",185.0,4.0,23.0,9.0,"Fruit & snacks"],["Tea milk sugar (1 cup)",90.0,2.0,13.0,3.0,"Drinks & eating out"],["Tea milk no sugar (1 cup)",45.0,2.0,3.0,3.0,"Drinks & eating out"],["Black coffee (1 cup)",3.0,0.0,0.0,0.0,"Drinks & eating out"],["Coffee milk sugar (1 cup)",120.0,5.0,16.0,4.0,"Drinks & eating out"],["Cappuccino (1 medium)",110.0,6.0,10.0,5.0,"Drinks & eating out"],["Lassi sweet (1 glass)",240.0,8.0,35.0,7.0,"Drinks & eating out"],["Buttermilk (1 glass)",65.0,3.0,8.0,2.0,"Drinks & eating out"],["Coconut water (250 ml)",45.0,0.0,11.0,0.0,"Drinks & eating out"],["Fresh orange juice (250 ml)",115.0,2.0,26.0,0.0,"Drinks & eating out"],["Cola regular (330 ml)",140.0,0.0,35.0,0.0,"Drinks & eating out"],["Cola zero (330 ml)",0.0,0.0,0.0,0.0,"Drinks & eating out"],["Beer (330 ml)",145.0,1.0,12.0,0.0,"Drinks & eating out"],["Pizza slice cheese (1)",270.0,12.0,32.0,11.0,"Drinks & eating out"],["Burger veg (1)",360.0,11.0,45.0,15.0,"Drinks & eating out"],["Burger chicken (1)",440.0,22.0,43.0,20.0,"Drinks & eating out"],["French fries medium (1)",340.0,4.0,45.0,16.0,"Drinks & eating out"],["Chicken sandwich (1)",350.0,24.0,35.0,12.0,"Drinks & eating out"],["Paneer wrap (1)",420.0,18.0,49.0,17.0,"Drinks & eating out"],["Chicken wrap (1)",390.0,25.0,43.0,12.0,"Drinks & eating out"],["Hakka noodles veg (1 plate)",450.0,10.0,65.0,17.0,"Drinks & eating out"],["Fried rice veg (1 plate)",440.0,9.0,65.0,16.0,"Drinks & eating out"],["Chicken fried rice (1 plate)",540.0,24.0,62.0,20.0,"Drinks & eating out"],["Momos veg steamed (6)",240.0,7.0,39.0,6.0,"Drinks & eating out"],["Momos chicken steamed (6)",280.0,15.0,35.0,8.0,"Drinks & eating out"],["Chicken shawarma (1)",480.0,27.0,47.0,20.0,"Drinks & eating out"],["Tandoori roti restaurant (1)",130.0,4.0,25.0,2.0,"Drinks & eating out"],["Naan plain restaurant (1)",270.0,8.0,48.0,6.0,"Drinks & eating out"],["Butter naan restaurant (1)",330.0,9.0,50.0,11.0,"Drinks & eating out"]];
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=s=>new Date(s+"T12:00:00"), uid=()=>Math.random().toString(36).slice(2,9);
+let days={}, cfg={kcal:2300,protein:150,carbs:250,fat:70,foods:[],ex:{}}, date=iso(new Date()), tab="Workout", ready=false;
+let col=null, sample=null, part="Chest", exName="", period="Week", strengthEx="", note="";
+const blank=()=>({sets:[],cardio:[],food:[],weight:null,waist:null});
+const day=()=>Object.assign(blank(),days[date]||{});
+
+/* Local-only storage; export often as browser storage is not a permanent backup. */
+function status(t,bad=false){const e=$("#status");e.textContent=t;e.style.color=bad?"var(--warn)":""}
+function save(){try{localStorage.setItem("recomp",JSON.stringify({days,cfg}));status("Saved locally on this device")}catch(e){status("Storage unavailable: export a backup before closing.",true)}}
+function edit(fn){if(!ready)return;const c=JSON.parse(JSON.stringify(day()));fn(c);days[date]=c;save();render()}
+function start(){try{const raw=localStorage.getItem("recomp");if(raw){const v=JSON.parse(raw);days=v.days||{};cfg={...cfg,...(v.cfg||{})}}ready=true;status("Local-only · export backups regularly");render()}catch(e){ready=true;status("Storage unavailable. Export your entries before closing.",true);render()}}
+function exportBackup(){const obj={format:"recomp-log",version:2,exportedAt:new Date().toISOString(),days,cfg};const blob=new Blob([JSON.stringify(obj,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="recomp-backup-"+iso(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+async function restoreBackup(file){try{if(!file)return;const v=JSON.parse(await file.text());if(!v||typeof v!=="object"||!v.days||typeof v.days!=="object"||Array.isArray(v.days)||!v.cfg||typeof v.cfg!=="object")throw Error("Invalid file");if(!confirm("Import this backup? Existing dates also present in the backup will be replaced."))return;days={...days,...v.days};cfg={...cfg,...v.cfg};save();render();status("Backup imported. Save a fresh backup when convenient.")}catch(e){status("Could not import backup. Please select a Recomp Log JSON backup.",true)}}
+
+/* views */
+const exList=p=>[...new Set(PARTS[p].concat(cfg.ex[p]||[]))];
+function lastTime(ex){const k=Object.keys(days).filter(k=>k<date&&(days[k].sets||[]).some(s=>s.ex===ex)).sort().pop();return k?{k,sets:days[k].sets.filter(s=>s.ex===ex)}:null}
+const nice=k=>parse(k).toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+
+function workout(){
+  const d=day();if(!exList(part).includes(exName))exName=exList(part)[0];
+  const last=lastTime(exName), today=d.sets.filter(s=>s.ex===exName);
+  const pre=today[today.length-1]||(last&&last.sets[Math.min(today.length,last.sets.length-1)])||{kg:"",reps:10};
+  const groups={};d.sets.forEach(s=>(groups[s.ex]=groups[s.ex]||[]).push(s));
+  return `<section><h2>Add a set</h2><div class="chips">${Object.keys(PARTS).map(p=>`<button data-part="${p}" aria-pressed="${p===part}">${p}</button>`).join("")}</div>
+  <input id="exSearch" type="search" placeholder="Search exercises in this muscle group" aria-label="Search exercises" style="margin-bottom:8px"><select id="ex" aria-label="Exercise">${exList(part).map(e=>`<option ${e===exName?"selected":""}>${esc(e)}</option>`).join("")}</select>
+  <div class="muted" style="margin-top:6px">${last?`Last time (${nice(last.k)}): ${last.sets.map(s=>s.kg+" kg × "+s.reps).join(", ")}`:"No earlier record for this exercise."}</div>
+  <div class="row"><div><label for="kg">Weight (kg)</label><input id="kg" type="number" inputmode="decimal" step="0.5" min="0" value="${pre.kg}"></div><div><label for="reps">Reps</label><input id="reps" type="number" inputmode="numeric" min="1" value="${pre.reps}"></div></div>
+  <button class="primary" data-act="set">Add set</button>
+  <details><summary>Add your own exercise to ${part}</summary><div class="row" style="margin-top:8px"><input id="newex" aria-label="Exercise name" maxlength="40"><button data-act="newex" style="flex:0 0 70px">Add</button></div></details></section>
+  <section><h2>Cardio</h2><div class="row"><select id="ctype" aria-label="Cardio type"><option>Treadmill walk</option><option>Running</option><option>Cycling</option><option>Cross trainer</option><option>Rowing</option><option>Stairs</option><option>Incline treadmill walk</option><option>Outdoor walking</option><option>Swimming</option><option>Jump rope</option><option>Elliptical</option><option>HIIT</option><option>Hiking</option><option>Sports</option><option>Yoga</option><option>Pilates</option></select><input id="cmin" type="number" inputmode="numeric" placeholder="Minutes" aria-label="Minutes" style="flex:0 0 100px"></div><button class="primary" data-act="cardio">Add cardio</button></section>
+  <section><h2>Logged</h2>${!d.sets.length&&!d.cardio.length?'<div class="muted">Your sets and cardio for this day appear here.</div>':""}
+  ${Object.entries(groups).map(([e,ss])=>`<div style="font-weight:600;margin-top:8px">${esc(e)}</div>`+ss.map((s,i)=>row(`Set ${i+1}: ${s.kg} kg × ${s.reps}`,"sets",s.id)).join("")).join("")}
+  ${d.cardio.map(c=>row(`${esc(c.type)}, ${c.min} min`,"cardio",c.id)).join("")}</section>`;
+}
+const row=(html,list,id)=>`<div class="item"><span>${html}</span><button class="x" data-del="${list}" data-id="${id}" aria-label="Delete">✕</button></div>`;
+const totals=d=>(d.food||[]).reduce((a,f)=>({k:a.k+(+f.kcal||0)*f.qty,p:a.p+(+f.p||0)*f.qty,c:a.c+(+f.c||0)*f.qty,f:a.f+(+f.f||0)*f.qty}),{k:0,p:0,c:0,f:0});
+const allFoods=()=>cfg.foods.concat(FOODS);
+
+function food(){
+  const d=day(),t=totals(d),meter=(v,m)=>`<div class="bar"><i style="width:${Math.min(100,v/m*100)}%"></i></div>`;
+  const y=parse(date);y.setDate(y.getDate()-1);const yd=days[iso(y)];
+  return `<section><div class="big">${Math.round(t.k)} <span class="muted">/ ${cfg.kcal} kcal</span></div>${meter(t.k,cfg.kcal)}<div class="big">${Math.round(t.p)} g <span class="muted">/ ${cfg.protein} g protein</span></div>${meter(t.p,cfg.protein)}<div class="row muted"><span>Carbs: ${Math.round(t.c)} / ${cfg.carbs} g</span><span>Fat: ${Math.round(t.f)} / ${cfg.fat} g</span></div></section>
+  <section><h2>Add food</h2><input id="foodSearch" type="search" placeholder="Search foods (paneer, dal, chicken…)" aria-label="Search foods" style="margin-bottom:8px"><select id="pick" aria-label="Pick a food"><option value="">Pick a food to add 1 serving</option>${allFoods().map((f,i)=>`<option value="${i}">${esc(f[0])} · ${f[1]} kcal · ${f[2]}g protein</option>`).join("")}</select>
+  
+  <details><summary>Add a food with your own numbers</summary><label for="fn">Food and serving</label><input id="fn" maxlength="60"><div class="row"><div><label for="fk">kcal</label><input id="fk" type="number" inputmode="numeric"></div><div><label for="fp">Protein (g)</label><input id="fp" type="number" inputmode="decimal"></div></div><div class="row"><div><label for="fc">Carbs (g)</label><input id="fc" type="number" inputmode="decimal"></div><div><label for="ff">Fat (g)</label><input id="ff" type="number" inputmode="decimal"></div></div><button class="primary" data-act="own">Save and add</button></details></section>
+  <section><h2>Eaten</h2>${d.food.length?d.food.map(f=>`<div class="item"><span>${esc(f.name)}<div class="muted">${Math.round(f.kcal*f.qty)} kcal · ${Math.round(f.p*f.qty)} g protein · ${Math.round((f.c||0)*f.qty)} g carbs · ${Math.round((f.f||0)*f.qty)} g fat</div></span><button data-q="-0.5" data-id="${f.id}" aria-label="Less">−</button><b>${f.qty}</b><button data-q="0.5" data-id="${f.id}" aria-label="More">+</button><button class="x" data-del="food" data-id="${f.id}" aria-label="Delete">✕</button></div>`).join(""):'<div class="muted">Nothing logged for this day.</div>'}
+  ${!d.food.length&&yd&&(yd.food||[]).length?'<button class="primary" data-act="copy">Copy the previous day\'s food</button>':""}</section>`;
+}
+
+function body(){
+  const d=day();
+  return `<section><h2>Body check-in</h2><div class="row"><div><label for="wt">Weight (kg)</label><input id="wt" type="number" inputmode="decimal" step="0.1" value="${d.weight??""}"></div><div><label for="ws">Waist (cm)</label><input id="ws" type="number" inputmode="decimal" step="0.5" value="${d.waist??""}"></div></div><button class="primary" data-act="body">Save check-in</button><p class="muted">Weigh in the morning, after the toilet and before eating. Measure your waist at the navel once a week. In recomposition, waist and strength often move before weight does.</p></section>
+  <section><h2>Daily targets</h2><div class="row"><div><label for="tk">Calories (kcal)</label><input id="tk" type="number" value="${cfg.kcal}"></div><div><label for="tp">Protein (g)</label><input id="tp" type="number" value="${cfg.protein}"></div></div><div class="row"><div><label for="tc">Carbs (g)</label><input id="tc" type="number" value="${cfg.carbs}"></div><div><label for="tf">Fat (g)</label><input id="tf" type="number" value="${cfg.fat}"></div></div><button class="primary" data-act="targets">Save targets</button></section>
+  <section><h2>Backup &amp; restore</h2><p class="muted">Your log stays in this browser on this device. Export a backup regularly and save it to Files/iCloud Drive. Import restores previous records and settings.</p><button class="primary" data-act="export">Export JSON backup</button><label for="restore">Restore a backup (.json)</label><input id="restore" type="file" accept=".json,application/json"><p class="muted">Import merges days from the backup; matching dates are replaced by imported entries. It does not delete unrelated days.</p></section>
+  <section><h2>About this tracker</h2><p class="muted">Offline, single-file version. ${Object.values(PARTS).reduce((n,a)=>n+a.length,0)} strength movements (including variations), ${FOODS.length} estimated food servings, and custom entries. Nutrition values are estimates: use actual labels, weighed portions and recipe details for better accuracy. Data may be removed if browser/site data is cleared—export backups regularly.</p></section>`;
+}
+
+/* progress */
+function buckets(){
+  const out=[],now=new Date();now.setHours(12,0,0,0);
+  if(period==="Week"){const m=new Date(now);m.setDate(m.getDate()-(m.getDay()+6)%7);for(let i=7;i>=0;i--){const a=new Date(m);a.setDate(a.getDate()-7*i);const b=new Date(a);b.setDate(b.getDate()+6);out.push({a:iso(a),b:iso(b),label:a.getDate()+"/"+(a.getMonth()+1)})}}
+  else for(let i=5;i>=0;i--){const a=new Date(now.getFullYear(),now.getMonth()-i,1,12),b=new Date(now.getFullYear(),now.getMonth()-i+1,0,12);out.push({a:iso(a),b:iso(b),label:a.toLocaleDateString("en-IN",{month:"short"})})}
+  out.forEach(o=>o.days=Object.entries(days).filter(([k])=>k>=o.a&&k<=o.b).map(e=>e[1]));return out;
+}
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null, sum=a=>a.reduce((x,y)=>x+y,0);
+function chart(title,bk,vals,unit,line){
+  const have=vals.filter(v=>v!=null&&(line||v>0));
+  if(!have.length)return `<section><h2>${esc(title)}</h2><div class="muted">No entries yet. Your chart starts with the first one.</div></section>`;
+  const fmt=v=>v==null?"–":(Math.round(v*10)/10).toLocaleString("en-IN");
+  let lo=0,hi=Math.max(...have);if(line){lo=Math.min(...have);const pad=Math.max((hi-lo)*.2,1);lo-=pad;hi+=pad}else hi*=1.15;
+  const W=340,H=150,L=6,step=(W-2*L)/vals.length,x=i=>L+step*(i+.5),y=v=>125-(v-lo)/(hi-lo||1)*105;
+  let s="",pts=[];
+  vals.forEach((v,i)=>{s+=`<text x="${x(i)}" y="142" text-anchor="middle">${bk[i].label}</text>`;
+    if(v==null||(!line&&!v))return;
+    if(line){pts.push(x(i)+","+y(v))}else{const h=125-y(v),w=Math.min(24,step-6),r=Math.min(4,h);s+=`<path fill="var(--accent)" d="M${x(i)-w/2} 125v${-(h-r)}q0 ${-r} ${r} ${-r}h${w-2*r}q${r} 0 ${r} ${r}v${h-r}z"/>`}
+    s+=`<text x="${x(i)}" y="${y(v)-9}" text-anchor="middle">${line||v<1000?fmt(v):(v/1000).toFixed(1)+"k"}</text>`});
+  if(line)s=`<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${pts.join(" ")}"/>`+pts.map(p=>`<circle cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="4" fill="var(--accent)"/>`).join("")+s;
+  const n=vals.length, a=vals[n-2], b=vals[n-1];
+  return `<section><h2>${esc(title)}</h2>${a&&b?`<div class="muted">This ${period.toLowerCase()} so far: ${fmt(b)} ${unit} · previous: ${fmt(a)} ${unit}</div>`:""}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}"><line x1="0" x2="${W}" y1="125.5" y2="125.5" stroke="var(--line)"/>${s}</svg><details><summary>Show as table</summary><table>${bk.map((o,i)=>`<tr><td>${o.label}</td><td>${fmt(vals[i])} ${unit}</td></tr>`).join("")}</table></details></section>`;
+}
+function progress(){
+  const bk=buckets(), by=f=>bk.map(o=>f(o.days));
+  const nums=k=>by(ds=>avg(ds.map(d=>d[k]).filter(Boolean)));
+  const eaten=k=>by(ds=>avg(ds.filter(d=>(d.food||[]).length).map(d=>totals(d)[k])));
+  const names=[...new Set(Object.values(days).flatMap(d=>(d.sets||[]).map(s=>s.ex)))].sort();
+  if(!names.includes(strengthEx))strengthEx=names[0]||"";
+  return `<div class="row" style="margin-top:12px">${["Week","Month"].map(p=>`<button data-period="${p}" aria-pressed="${p===period}">${p==="Week"?"Week on week":"Monthly"}</button>`).join("")}</div>
+  ${chart("Body weight, average",bk,nums("weight"),"kg",true)}${chart("Waist, average",bk,nums("waist"),"cm",true)}
+  ${names.length?`<label for="sx">Strength for exercise</label><select id="sx">${names.map(n=>`<option ${n===strengthEx?"selected":""}>${esc(n)}</option>`).join("")}</select>`:""}
+  ${chart("Heaviest set"+(strengthEx?": "+strengthEx:""),bk,by(ds=>{const k=ds.flatMap(d=>(d.sets||[]).filter(s=>s.ex===strengthEx).map(s=>s.kg));return k.length?Math.max(...k.map(Number)):null}),"kg",true)}
+  ${chart("Training volume (kg × reps)",bk,by(ds=>sum(ds.flatMap(d=>(d.sets||[]).map(s=>s.kg*s.reps)))),"kg",false)}
+  ${chart("Gym days",bk,by(ds=>ds.filter(d=>(d.sets||[]).length||(d.cardio||[]).length).length),"days",false)}
+  ${chart("Cardio minutes",bk,by(ds=>sum(ds.flatMap(d=>(d.cardio||[]).map(c=>c.min)))),"min",false)}
+  ${chart("Calories per logged day",bk,eaten("k"),"kcal",false)}${chart("Protein per logged day",bk,eaten("p"),"g",false)}`;
+}
+
+const VIEWS={Workout:workout,Food:food,Body:body,Progress:progress};
+function render(){
+  $("#nav").innerHTML=Object.keys(VIEWS).map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}</button>`).join("");
+  $("#date").value=date;
+  $("#view").innerHTML=ready?VIEWS[tab]():"";
+}
+const num=id=>{const v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:null};
+const addFood=(name,kcal,p,qty=1,c=0,f=0)=>({id:uid(),name,kcal,p,qty,c,f});
+
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+  if(b.id==="prev"||b.id==="next"){const d=parse(date);d.setDate(d.getDate()+(b.id==="prev"?-1:1));date=iso(d);note="";return render()}
+  if(s.tab){tab=s.tab;scrollTo(0,0);return render()}
+  if(!ready)return;
+  if(s.part){part=s.part;return render()}
+  if(s.period){period=s.period;return render()}
+  if(s.del)return edit(d=>d[s.del]=d[s.del].filter(x=>x.id!==s.id));
+  if(s.q)return edit(d=>{const f=d.food.find(x=>x.id===s.id);f.qty=Math.max(.5,f.qty+ +s.q)});
+  const a=s.act;
+  if(a==="set"){const kg=num("#kg")??0,reps=num("#reps");if(!reps)return status("Enter the reps first.",true);edit(d=>d.sets.push({id:uid(),part,ex:exName,kg,reps}))}
+  if(a==="cardio"){const min=num("#cmin"),type=$("#ctype").value;if(!min)return status("Enter the cardio minutes first.",true);edit(d=>d.cardio.push({id:uid(),type,min}))}
+  if(a==="newex"){const n=$("#newex").value.trim();if(n&&!exList(part).includes(n)){(cfg.ex[part]=cfg.ex[part]||[]).push(n);exName=n;save("settings");render()}}
+  if(a==="own"){const n=$("#fn").value.trim(),k=num("#fk"),p=num("#fp")??0,c=num("#fc")??0,f=num("#ff")??0;if(!n||k==null)return status("Enter a name and kcal first.",true);cfg.foods.unshift([n,k,p,c,f,"Custom"]);save("settings");edit(d=>d.food.push(addFood(n,k,p,1,c,f)))}
+  if(a==="copy"){const y=parse(date);y.setDate(y.getDate()-1);const src=days[iso(y)].food;edit(d=>d.food=src.map(f=>({...f,id:uid()})))}
+  if(a==="export")exportBackup();
+  if(a==="body"){const w=num("#wt"),ws=num("#ws");edit(d=>{d.weight=w;d.waist=ws})}
+  if(a==="targets"){const k=num("#tk"),p=num("#tp"),c=num("#tc"),f=num("#tf");if(k&&p&&c!=null&&f!=null){cfg.kcal=k;cfg.protein=p;cfg.carbs=c;cfg.fat=f;save("settings");render()}}
+});
+document.addEventListener("input",e=>{
+ const t=e.target;
+ if(t.id==="foodSearch"){
+  const q=t.value.toLowerCase().trim(),sel=$("#pick"),food=allFoods();
+  const matched=food.map((f,i)=>({f,i})).filter(x=>x.f[0].toLowerCase().includes(q)).slice(0,100);
+  sel.innerHTML='<option value="">'+(matched.length?'Select a food · '+matched.length+' matches':'No matches — add a custom food')+'</option>'+matched.map(({f,i})=>'<option value="'+i+'">'+esc(f[0])+' · '+f[1]+' kcal · '+f[2]+'g protein</option>').join("");
+ }
+ if(t.id==="exSearch"){
+  const q=t.value.toLowerCase().trim(),sel=$("#ex"),matches=exList(part).filter(n=>n.toLowerCase().includes(q));
+  sel.innerHTML=matches.map(n=>'<option>'+esc(n)+'</option>').join("");
+  if(matches.length)exName=matches[0];
+ }
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="restore"&&t.files?.[0]){restoreBackup(t.files[0]);return}
+  if(t.id==="date"&&t.value){date=t.value;note="";render()}
+  if(t.id==="ex"){exName=t.value;render()}
+  if(t.id==="sx"){strengthEx=t.value;render()}
+  if(t.id==="pick"&&t.value!==""){const f=allFoods()[+t.value];edit(d=>d.food.push(addFood(f[0],f[1],f[2],1,f[3]||0,f[4]||0)))}
+});
+render();start();
+if("serviceWorker" in navigator && location.protocol==="https:"){
+ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+</script>
+
+</body></html>
